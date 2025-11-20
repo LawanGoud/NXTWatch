@@ -2,14 +2,12 @@
 import React, { useEffect, useState, useContext } from "react"
 import { useParams } from "react-router-dom"
 import styled from "styled-components"
-import Cookies from "js-cookie"
 import { ThreeDots } from "react-loader-spinner"
 import ReactPlayer from "react-player"
-import { formatDistanceToNow } from "date-fns"
 
+import api from "../../config/api"
 import NxtWatchContext from "../../context/NxtWatchContext"
 
-/* --- Styled --- */
 const Page = styled.div`
   display: flex;
   flex-direction: column;
@@ -59,7 +57,6 @@ const ChannelImg = styled.img`
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  object-fit: cover;
 `
 
 const ChannelInfo = styled.div`
@@ -105,9 +102,7 @@ const ActionButton = styled.button`
 
   &:hover {
     background: ${props =>
-      props.$themeMode === "dark"
-        ? "rgba(255,255,255,0.03)"
-        : "rgba(3,102,214,0.04)"};
+      props.$themeMode === "dark" ? "rgba(255,255,255,0.03)" : "rgba(3,102,214,0.04)"};
   }
 `
 
@@ -116,11 +111,10 @@ const Description = styled.p`
   line-height: 1.6;
 `
 
-/* --- Component --- */
 export default function VideoItemDetails() {
   const { id } = useParams()
-  const ctx = useContext(NxtWatchContext) || {}
-  const { isDarkTheme, savedVideos = [], addVideoToSaved, removeVideoFromSaved } = ctx
+  const { isDarkTheme, savedVideos = [], addVideoToSaved, removeVideoFromSaved } =
+    useContext(NxtWatchContext)
   const $themeMode = isDarkTheme ? "dark" : "light"
 
   const [status, setStatus] = useState("loading") // loading | success | failure
@@ -131,46 +125,43 @@ export default function VideoItemDetails() {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    const controller = new AbortController()
-
-    async function fetchVideo() {
+    const fetchVideo = async () => {
       setStatus("loading")
-      const jwtToken = Cookies.get("jwt_token")
       try {
-        const res = await fetch(`/apis/videos/${id}`, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${jwtToken}` },
-          signal: controller.signal,
-        })
-        if (!res.ok) {
-          setStatus("failure")
+        const data = await api.get(`/videos/${id}`)
+        const v = data.video_details || data
+        if (!v) {
+          setVideo(null)
+          setStatus("success")
           return
         }
-        const json = await res.json()
-        // Direct mapping to the API shape (no defensive fallbacks)
-        const d = json.video_details
-        const mapped = {
-          id: d.id,
-          title: d.title,
-          video_url: d.video_url,
-          thumbnail_url: d.thumbnail_url,
-          description: d.description,
-          published_at: d.published_at,
-          view_count: d.view_count,
-          channel: d.channel, // channel has { name, profile_image_url, subscriber_count }
+
+        const cleaned = {
+          id: v.id,
+          title: v.title,
+          videoUrl: v.video_url,
+          thumbnailUrl: v.thumbnail_url,
+          description: v.description,
+          publishedAt: v.published_at,
+          viewCount: v.view_count,
+          channel: {
+            name: v.channel?.name,
+            profileUrl: v.channel?.profile_image_url,
+            subscribers: v.channel?.subscriber_count,
+          },
         }
-        setVideo(mapped)
+
+        setVideo(cleaned)
         setStatus("success")
         setLiked(false)
         setDisliked(false)
       } catch (err) {
-        if (err.name === "AbortError") return
         setStatus("failure")
       }
     }
 
     fetchVideo()
-    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   useEffect(() => {
@@ -182,6 +173,7 @@ export default function VideoItemDetails() {
     setLiked(prev => !prev)
     if (disliked) setDisliked(false)
   }
+
   const onDislike = () => {
     setDisliked(prev => !prev)
     if (liked) setLiked(false)
@@ -196,9 +188,9 @@ export default function VideoItemDetails() {
       const videoToSave = {
         id: video.id,
         title: video.title,
-        thumbnailUrl: video.thumbnail_url,
-        channelName: video.channel?.name,
-        viewCount: video.view_count,
+        thumbnailUrl: video.thumbnailUrl || "",
+        channelName: video.channel?.name || "",
+        viewCount: video.viewCount || 0,
       }
       if (typeof addVideoToSaved === "function") addVideoToSaved(videoToSave)
       setSaved(true)
@@ -208,7 +200,7 @@ export default function VideoItemDetails() {
   if (status === "loading")
     return (
       <LoaderContainer className="loader-container" data-testid="loader">
-        <ThreeDots height="50" width="50" color={isDarkTheme ? "#fff" : "#000"} visible />
+        <ThreeDots height="50" width="50" color={isDarkTheme ? "#ffffff" : "#000000"} visible />
       </LoaderContainer>
     )
 
@@ -230,41 +222,46 @@ export default function VideoItemDetails() {
     )
 
   if (!video) {
-    return <div style={{ padding: 20 }}>No video data available</div>
+    return (
+      <Page data-testid="videoItemDetails">
+        <h2 style={{ marginTop: 0 }}>No video data available</h2>
+        <p>The API returned no video details.</p>
+      </Page>
+    )
   }
-
-  // simple friendly date
-  let publishedDistance = video.published_at || ""
-  try {
-    const parsed = new Date(video.published_at)
-    if (!Number.isNaN(parsed.getTime())) publishedDistance = `${formatDistanceToNow(parsed)} ago`
-  } catch (e) {}
 
   return (
     <Page data-testid="videoItemDetails">
       <PlayerWrapper>
-        <ReactPlayer
-          url={video.video_url}
-          controls
-          width="100%"
-          height="500px"
-          config={{ youtube: { playerVars: { modestbranding: 1, rel: 0 } } }}
-        />
+        {video.videoUrl ? (
+          <ReactPlayer url={video.videoUrl} controls width="100%" height="500px" />
+        ) : (
+          <div style={{ padding: 24, color: isDarkTheme ? "#fff" : "#111" }}>
+            Video unavailable for playback.
+            {video.videoUrl ? (
+              <div style={{ marginTop: 8 }}>
+                <a href={video.videoUrl} target="_blank" rel="noreferrer">
+                  Open on external site
+                </a>
+              </div>
+            ) : null}
+          </div>
+        )}
       </PlayerWrapper>
 
       <Title $themeMode={$themeMode}>{video.title}</Title>
 
       <ViewsAndDate $themeMode={$themeMode}>
-        {video.view_count} views • {publishedDistance}
+        {video.viewCount} views • {video.publishedAt}
       </ViewsAndDate>
 
       <MetaRow>
         <LeftMeta>
-          <ChannelImg src={video.channel?.profile_image_url} alt="channel logo" />
+          <ChannelImg src={video.channel.profileUrl} alt="channel logo" />
           <ChannelInfo>
-            <ChannelName $themeMode={$themeMode}>{video.channel?.name}</ChannelName>
+            <ChannelName $themeMode={$themeMode}>{video.channel.name}</ChannelName>
             <Subscribers $themeMode={$themeMode}>
-              {video.channel?.subscriber_count} subscribers
+              {video.channel.subscribers} subscribers
             </Subscribers>
           </ChannelInfo>
         </LeftMeta>
