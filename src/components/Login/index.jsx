@@ -32,7 +32,7 @@ const Login = () => {
     if (Cookies.get("jwt_token")) {
       navigate("/", { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, []);
 
   const onSubmitForm = async (e) => {

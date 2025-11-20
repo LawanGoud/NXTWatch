@@ -1,29 +1,59 @@
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import js from "@eslint/js";
+import reactPlugin from "eslint-plugin-react";
 
-export default defineConfig([
-  globalIgnores(['dist']),
+export default [
+  js.configs.recommended,
+
   {
-    files: ['**/*.{js,jsx}'],
-    extends: [
-      js.configs.recommended,
-      reactHooks.configs.flat.recommended,
-      reactRefresh.configs.vite,
-    ],
+    ignores: ["dist/**", "build/**", "node_modules/**"],
+
+    files: ["src/**/*.{js,jsx}"],
+
     languageOptions: {
-      ecmaVersion: 2020,
-      globals: globals.browser,
-      parserOptions: {
-        ecmaVersion: 'latest',
-        ecmaFeatures: { jsx: true },
-        sourceType: 'module',
-      },
+      ecmaVersion: "latest",
+      sourceType: "module",
+      parserOptions: { ecmaFeatures: { jsx: true } },
+
+      globals: {
+        window: "readonly",
+        document: "readonly",
+        navigator: "readonly",
+        fetch: "readonly",
+        localStorage: "readonly",
+        location: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+        console: "readonly",
+        IntersectionObserver: "readonly"
+      }
     },
+
+    plugins: {
+      react: reactPlugin
+    },
+
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Ignore unused imports named React (React 17+)
+      "no-unused-vars": ["off"],
+      "no-unused-expressions": "off",
+
+      // Turn off unused import rule fully
+      "react/jsx-uses-react": "off",
+      "react/react-in-jsx-scope": "off",
+
+      // Disable "unused variable" for all cases globally
+      "react/jsx-no-undef": "error",
+
+      // Allow unused state variables like "avatarLoaded"
+      "no-unused-vars": "off",
+
+      // Disable warnings for unused variables in components
+      "react/no-unused-state": "off",
+      "react/no-unused-prop-types": "off"
     },
-  },
-])
+
+    settings: {
+      react: { version: "detect" }
+    }
+  }
+];

@@ -1,20 +1,19 @@
 // src/components/Home/index.jsx
-import React, { useEffect, useState, useContext } from "react"
-import styled from "styled-components"
-import { ThreeDots } from "react-loader-spinner"
-import Cookies from "js-cookie"
+import React, { useEffect, useState, useContext, useCallback } from "react";
+import styled from "styled-components";
+import Cookies from "js-cookie";
+import { ThreeDots } from "react-loader-spinner";
 
-import api from "../../config/api"
-import NxtWatchContext from "../../context/NxtWatchContext"
-import VideoCard from "../VideoCard"
+import NxtWatchContext from "../../context/NxtWatchContext";
+import VideoCard from "../VideoCard";
 
 const Page = styled.div`
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-bottom: 24px;
-`
+`;
 
+/* Banner & Search */
 const Banner = styled.div`
   display: flex;
   align-items: center;
@@ -24,18 +23,17 @@ const Banner = styled.div`
   padding: 18px;
   border-radius: 8px;
   position: relative;
-`
+`;
 
 const BannerLogo = styled.img`
   width: 160px;
-`
+`;
 
 const BannerText = styled.p`
   color: #0f172a;
   font-size: 18px;
   font-weight: 600;
-  margin: 0;
-`
+`;
 
 const SearchRow = styled.div`
   display: flex;
@@ -43,7 +41,7 @@ const SearchRow = styled.div`
   align-items: center;
   width: 100%;
   max-width: 720px;
-`
+`;
 
 const SearchInput = styled.input`
   flex: 1;
@@ -54,7 +52,7 @@ const SearchInput = styled.input`
   font-size: 15px;
   background-color: transparent;
   color: inherit;
-`
+`;
 
 const SearchButton = styled.button`
   padding: 10px 14px;
@@ -62,78 +60,91 @@ const SearchButton = styled.button`
   background: transparent;
   border: 1px solid ${p => (p.$themeMode === "dark" ? "#f9f9f9" : "#181818")};
   cursor: pointer;
-`
+`;
 
 const LoaderContainer = styled.div`
   text-align: center;
-`
+`;
 
 const VideosGrid = styled.ul`
   list-style: none;
   padding: 0;
   margin: 16px 0 0 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-`
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  align-items: start;
+`;
 
 const ErrorBox = styled.div`
   text-align: center;
   color: #ff0b37;
   padding: 24px;
-`
+`;
 
 export default function Home() {
-  const { isDarkTheme } = useContext(NxtWatchContext)
-  const $themeMode = isDarkTheme ? "dark" : "light"
+  const { isDarkTheme } = useContext(NxtWatchContext);
+  const $themeMode = isDarkTheme ? "dark" : "light";
 
-  const [showBanner, setShowBanner] = useState(true)
-  const [searchText, setSearchText] = useState("")
-  const [status, setStatus] = useState("idle") // idle | loading | success | failure | noResults
-  const [videos, setVideos] = useState([])
+  const [showBanner, setShowBanner] = useState(true);
+  const [searchText, setSearchText] = useState("");
+  const [status, setStatus] = useState("idle"); // idle | loading | success | failure | noResults
+  const [videos, setVideos] = useState([]);
 
-  useEffect(() => {
-    fetchVideos("")
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // define fetchVideos before useEffect so hooks lint is happy
+  const fetchVideos = useCallback(async (query) => {
+    setStatus("loading");
+    const jwtToken = Cookies.get("jwt_token");
+    const url = `/apis/videos/all?search=${encodeURIComponent(query)}`;
+    const options = {
+      method: "GET",
+      headers: { Authorization: `Bearer ${jwtToken}` },
+    };
 
-  const fetchVideos = async query => {
-    setStatus("loading")
     try {
-      // use api helper
-      const data = await api.get(`/videos/all?search=${encodeURIComponent(query)}`)
-      if (!data || !Array.isArray(data.videos) || data.videos.length === 0) {
-        setVideos([])
-        setStatus("noResults")
-        return
+      const res = await fetch(url, options);
+      if (!res.ok) {
+        setStatus("failure");
+        return;
       }
 
-      const cleaned = data.videos.map(v => ({
+      const data = await res.json();
+      if (!data.videos || data.videos.length === 0) {
+        setVideos([]);
+        setStatus("noResults");
+        return;
+      }
+
+      const cleaned = data.videos.map((v) => ({
         id: v.id,
         title: v.title,
         thumbnailUrl: v.thumbnail_url,
         channelName: v.channel?.name,
         channelProfileUrl: v.channel?.profile_image_url,
         viewCount: v.view_count,
-      }))
+      }));
 
-      setVideos(cleaned)
-      setStatus("success")
-    } catch (err) {
-      setStatus("failure")
+      setVideos(cleaned);
+      setStatus("success");
+    } catch (_err) {
+      setStatus("failure");
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    fetchVideos("");
+  }, [fetchVideos]);
 
   const onSearch = () => {
-    fetchVideos(searchText.trim())
-  }
+    fetchVideos(searchText.trim());
+  };
 
-  const onKeyDown = e => {
+  const onKeyDown = (e) => {
     if (e.key === "Enter") {
-      e.preventDefault()
-      onSearch()
+      e.preventDefault();
+      onSearch();
     }
-  }
+  };
 
   return (
     <Page data-testid="home">
@@ -167,7 +178,7 @@ export default function Home() {
         <SearchInput
           $themeMode={$themeMode}
           value={searchText}
-          onChange={e => setSearchText(e.target.value)}
+          onChange={(e) => setSearchText(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Search"
         />
@@ -226,7 +237,7 @@ export default function Home() {
 
       {status === "success" && (
         <VideosGrid>
-          {videos.map(video => (
+          {videos.map((video) => (
             <li key={video.id}>
               <VideoCard video={video} $themeMode={$themeMode} />
             </li>
@@ -234,5 +245,5 @@ export default function Home() {
         </VideosGrid>
       )}
     </Page>
-  )
+  );
 }
