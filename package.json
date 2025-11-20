@@ -1,0 +1,34 @@
+{
+  "name": "nxtwatch",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "format": "prettier --write .",
+    "prebuild": "npm run lint:fix || true"
+  },
+  "dependencies": {
+    "date-fns": "^4.1.0",
+    "js-cookie": "^3.0.5",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-icons": "^5.5.0",
+    "react-loader-spinner": "^8.0.0",
+    "react-player": "^3.4.0",
+    "react-router-dom": "^7.9.6",
+    "reactjs-popup": "^2.0.6",
+    "styled-components": "^6.1.19"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.0",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "vite": "^7.2.2",
+    "prettier": "^2.8.8"
+  }
+}

@@ -1,0 +1,12 @@
+/* RESET CSS — clean, safe, does not affect layout */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Roboto", sans-serif;
+  background-color: #f9f9f9;
+  min-height: 100vh;
+}
